@@ -7,6 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@400;500;600&family=Merriweather:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
     <style>
         :root {
             --bg-color: #0d0d0f;
@@ -359,8 +360,8 @@
         <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
             <div class="drop-zone-icon">📄</div>
             <div class="drop-zone-text">여기를 클릭하거나 파일을 드래그하여 양식을 업로드하세요</div>
-            <p class="info-text" style="justify-content: center; margin-top: 0;">지원 형식: .txt, .md, .html, 이미지(jpg, png, webp)</p>
-            <input type="file" id="fileInput" class="hidden" accept=".txt,.md,.html,image/*">
+            <p class="info-text" style="justify-content: center; margin-top: 0;">지원 형식: .txt, .md, .html, .docx(MS 워드), 이미지(jpg, png, webp)</p>
+            <input type="file" id="fileInput" class="hidden" accept=".txt,.md,.html,.docx,image/*">
         </div>
 
         <div class="form-group">
@@ -507,6 +508,7 @@
         const file = files[0];
 
         const isImage = file.type.startsWith('image/');
+        const isWord = file.name.toLowerCase().endsWith('.docx') || file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
         
         if (isImage) {
             const reader = new FileReader();
@@ -528,6 +530,27 @@
                 templateContent = "IMAGE_TEMPLATE";
             };
             reader.readAsDataURL(file);
+        } else if (isWord) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('templateTextarea').value = "Word(.docx) 문서를 분석하고 있습니다...";
+                const arrayBuffer = e.target.result;
+                if (typeof mammoth !== 'undefined') {
+                    mammoth.extractRawText({ arrayBuffer: arrayBuffer })
+                        .then(function(result) {
+                            document.getElementById('templateTextarea').value = result.value;
+                            templateImageData = null;
+                            document.getElementById('templatePreview').classList.add('hidden');
+                        })
+                        .catch(function(err) {
+                            showError("Word 파일 분석 실패: " + err.message);
+                            document.getElementById('templateTextarea').value = "";
+                        });
+                } else {
+                    showError("Word 변환 라이브러리를 불러올 수 없습니다.");
+                }
+            };
+            reader.readAsArrayBuffer(file);
         } else {
             // Text files
             const reader = new FileReader();
